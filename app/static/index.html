@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Chat · አማርኛ</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Noto Sans Ethiopic', sans-serif;
+      background: #0d0d0d;
+      color: #e5e5e5;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      max-width: 720px;
+      padding: 16px 24px;
+      border-bottom: 1px solid #1f1f1f;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { font-size: 1rem; font-weight: 600; letter-spacing: 0.01em; }
+    header small { font-size: 0.78rem; color: #666; margin-left: auto; }
+
+    #chat {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      overflow-y: auto;
+      padding: 24px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg { display: flex; flex-direction: column; max-width: 78%; gap: 4px; }
+    .msg.user  { align-self: flex-end;  align-items: flex-end; }
+    .msg.bot   { align-self: flex-start; align-items: flex-start; }
+
+    .label {
+      font-size: 0.7rem;
+      color: #555;
+      padding: 0 4px;
+    }
+
+    .bubble {
+      padding: 11px 15px;
+      border-radius: 18px;
+      line-height: 1.6;
+      font-size: 0.95rem;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .msg.user .bubble {
+      background: #2563eb;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot .bubble {
+      background: #1a1a1a;
+      border: 1px solid #272727;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.bot.loading .bubble {
+      color: #555;
+      font-style: italic;
+    }
+
+    footer {
+      width: 100%;
+      max-width: 720px;
+      padding: 16px 24px 24px;
+      border-top: 1px solid #1f1f1f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #status {
+      font-size: 0.82rem;
+      color: #555;
+      height: 18px;
+      transition: color 0.2s;
+    }
+    #status.active { color: #ef4444; }
+    #status.processing { color: #f59e0b; }
+
+    #mic-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 4px 18px rgba(37, 99, 235, 0.35);
+    }
+    #mic-btn:hover:not(:disabled) { background: #1d4ed8; }
+    #mic-btn:active:not(:disabled) { transform: scale(0.95); }
+    #mic-btn.recording {
+      background: #dc2626;
+      box-shadow: 0 4px 18px rgba(220, 38, 38, 0.45);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    #mic-btn:disabled {
+      background: #222;
+      cursor: not-allowed;
+      box-shadow: none;
+      animation: none;
+      color: #444;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.09); }
+    }
+
+    .icon { width: 26px; height: 26px; fill: currentColor; }
+
+    /* Scrollbar */
+    #chat::-webkit-scrollbar { width: 4px; }
+    #chat::-webkit-scrollbar-track { background: transparent; }
+    #chat::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎙 Voice Chat</h1>
+  <small>Amharic · አማርኛ</small>
+</header>
+
+<div id="chat">
+  <div class="msg bot">
+    <span class="label">Assistant</span>
+    <div class="bubble">ሰላም! ማይክሮፎኑን ጠቅ ያድርጉና ይናገሩ።<br><span style="color:#666;font-size:0.85em">Hello! Click the mic button and speak.</span></div>
+  </div>
+</div>
+
+<footer>
+  <div id="status">Ready</div>
+  <button id="mic-btn" title="Click to start recording">
+    <!-- Mic icon -->
+    <svg id="icon-mic" class="icon" viewBox="0 0 24 24">
+      <path d="M12 1a4 4 0 0 1 4 4v7a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm-1 17.93V21H9v2h6v-2h-2v-2.07A8.001 8.001 0 0 0 20 12h-2a6 6 0 0 1-12 0H4a8.001 8.001 0 0 0 7 7.93z"/>
+    </svg>
+    <!-- Stop icon -->
+    <svg id="icon-stop" class="icon" viewBox="0 0 24 24" style="display:none">
+      <rect x="5" y="5" width="14" height="14" rx="2"/>
+    </svg>
+  </button>
+</footer>
+
+<script>
+  // ── Unique session ID per browser tab ──────────────────────────────────────
+  const SESSION_ID = Math.random().toString(36).slice(2);
+
+  const btn      = document.getElementById('mic-btn');
+  const status   = document.getElementById('status');
+  const chat     = document.getElementById('chat');
+  const iconMic  = document.getElementById('icon-mic');
+  const iconStop = document.getElementById('icon-stop');
+
+  let recorder = null;
+  let chunks   = [];
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function setStatus(text, cls = '') {
+    status.textContent = text;
+    status.className = cls;
+  }
+
+  function addMessage(text, role, extra = {}) {
+    const wrap   = document.createElement('div');
+    wrap.className = `msg ${role}${extra.loading ? ' loading' : ''}`;
+
+    const label  = document.createElement('span');
+    label.className = 'label';
+    label.textContent = role === 'user' ? 'You' : 'Assistant';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+
+    wrap.appendChild(label);
+    wrap.appendChild(bubble);
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+    return { wrap, bubble };
+  }
+
+  // ── Recording ──────────────────────────────────────────────────────────────
+  async function startRecording() {
+    chunks = [];
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      setStatus('Mic access denied', '');
+      return;
+    }
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')
+        ? 'audio/ogg;codecs=opus'
+        : 'audio/webm';
+
+    recorder = new MediaRecorder(stream, { mimeType });
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(chunks, { type: recorder.mimeType });
+      sendAudio(blob, recorder.mimeType);
+    };
+
+    recorder.start();
+    btn.classList.add('recording');
+    iconMic.style.display = 'none';
+    iconStop.style.display = 'block';
+    setStatus('Recording…', 'active');
+  }
+
+  function stopRecording() {
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    btn.classList.remove('recording');
+    iconMic.style.display = 'block';
+    iconStop.style.display = 'none';
+    btn.disabled = true;
+    setStatus('Processing…', 'processing');
+  }
+
+  // ── Send audio to backend ──────────────────────────────────────────────────
+  async function sendAudio(blob, mimeType) {
+    const ext = mimeType.includes('ogg') ? '.ogg' : '.webm';
+    const { wrap: loadWrap } = addMessage('Transcribing…', 'bot', { loading: true });
+
+    try {
+      const form = new FormData();
+      form.append('audio', blob, `recording${ext}`);
+      form.append('session_id', SESSION_ID);
+
+      const res = await fetch('/chat/voice', { method: 'POST', body: form });
+      loadWrap.remove();
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        addMessage(`Error: ${err.detail || res.statusText}`, 'bot');
+        return;
+      }
+
+      const { transcript, reply } = await res.json();
+
+      if (transcript) addMessage(transcript, 'user');
+      if (reply)      addMessage(reply, 'bot');
+      else if (!transcript) addMessage('(No speech detected)', 'bot');
+
+      setStatus('Ready', '');
+    } catch (err) {
+      loadWrap.remove();
+      addMessage(`Network error: ${err.message}`, 'bot');
+      setStatus('Error', '');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── Button click ───────────────────────────────────────────────────────────
+  btn.addEventListener('click', () => {
+    if (!recorder || recorder.state === 'inactive') startRecording();
+    else stopRecording();
+  });
+</script>
+</body>
+</html>
